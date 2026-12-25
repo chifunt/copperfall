@@ -115,6 +115,13 @@ canvas {
   image-rendering: auto;
   /* background-color: #ffffff55; */
   font-size: 10%;
+  z-index: 2;
+  /* Let touches fall through to the on-screen controls; menus opt back in */
+  pointer-events: none;
+}
+
+#ui-container .menu {
+  pointer-events: auto;
 }
 
 #hud-container,
@@ -436,7 +443,7 @@ button:hover {
 
 button:disabled,
 button[disabled] {
-  color: #000000;
+  color: #6e6a86;
   box-shadow: none;
   text-shadow: none;
   pointer-events: none;
@@ -682,4 +689,227 @@ h2 {
 
 #hud-container {
   display: none;
+}
+/* Show the pointer over menus so mouse and touch players can see what they're clicking */
+.menu,
+.menu * {
+  cursor: default;
+}
+
+.menu button:not(:disabled) {
+  cursor: pointer;
+}
+
+#main-menu-container .tagline {
+  font-size: 1.6vw;
+  margin-top: -2.5vw;
+  margin-bottom: 1vw;
+  color: var(--rose-color);
+  text-shadow: 0 0 0.5vw black, 0 0 1vw black;
+}
+
+#pause-menu-container {
+  gap: 1.5vw;
+}
+
+#pause-menu-container .pause-goal {
+  font-size: 1.8vw;
+  color: var(--gold-color);
+  text-shadow: 0 0 0.5vw black;
+}
+
+.controls-list {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 0.8vw 3vw;
+  font-size: 1.6vw;
+  background-color: var(--overlay-color);
+  border-radius: 1.5vw;
+  padding: 1.5vw 3vw;
+}
+
+.controls-list > div {
+  display: flex;
+  align-items: center;
+  gap: 0.4vw;
+}
+
+#pause-menu-container button {
+  font-size: 3vw;
+}
+
+#ship-menu-close {
+  position: absolute;
+  top: 4%;
+  right: 5%;
+  font-size: 2.5vw;
+  line-height: 1;
+  padding: 0.8vw 1.2vw;
+}
+
+.ship-line-container p.unaffordable {
+  color: var(--love-color);
+}
+
+.ship-line-container p.maxed {
+  color: #439ec1;
+}
+
+/* A charge that just refilled pops, so you notice dash is ready again */
+.charge.charge-pop {
+  animation: chargepop 0.35s ease-out;
+}
+
+@keyframes chargepop {
+  0% {
+    transform: scale(1.25, 1.6);
+    background-color: #9ccfff;
+    box-shadow: 0 0 1.5vw #9ccfff;
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* Dashing with no charges left shakes the charge meter red */
+#charge-container.charge-container-empty {
+  animation: chargeempty 0.35s ease-out;
+}
+
+@keyframes chargeempty {
+  0%, 100% {
+    transform: translateX(0);
+  }
+
+  20% {
+    transform: translateX(-12%);
+    background-color: var(--love-color);
+  }
+
+  40% {
+    transform: translateX(10%);
+  }
+
+  60% {
+    transform: translateX(-6%);
+  }
+
+  80% {
+    transform: translateX(3%);
+  }
+}
+
+/* --- Touch controls (only shown after the first touch, during gameplay) --- */
+body {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
+#touch-controls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  touch-action: none;
+}
+
+body.touch-mode.in-game:not(.game-paused) #touch-controls {
+  display: block;
+}
+
+#touch-stick-zone {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 55%;
+  height: 100%;
+}
+
+#touch-stick-base {
+  position: absolute;
+  /* Resting spot hints where to put your thumb; it jumps to wherever you touch */
+  left: 18vmin;
+  top: calc(100% - 22vmin);
+  width: 26vmin;
+  height: 26vmin;
+  margin: -13vmin 0 0 -13vmin;
+  border-radius: 50%;
+  background-color: #19172440;
+  border: 0.5vmin solid #e0def440;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+#touch-stick-base.active {
+  opacity: 1;
+}
+
+#touch-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11vmin;
+  height: 11vmin;
+  margin: -5.5vmin 0 0 -5.5vmin;
+  border-radius: 50%;
+  background-color: #e0def4aa;
+  box-shadow: 0 0 2vmin black;
+}
+
+.touch-button {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-weight: bold;
+  color: var(--text-color);
+  text-shadow: 0 0 1vmin black;
+  box-shadow: 0 0 2vmin black, 0 0 2vmin #00000080 inset;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.touch-button:active {
+  transform: scale(0.92);
+  filter: brightness(1.3);
+}
+
+#touch-dash {
+  right: 6vmin;
+  bottom: 8vmin;
+  width: 22vmin;
+  height: 22vmin;
+  font-size: 4.5vmin;
+  background-color: #1010eecc;
+}
+
+#touch-interact {
+  display: none;
+  right: 30vmin;
+  bottom: 22vmin;
+  width: 15vmin;
+  height: 15vmin;
+  font-size: 3.5vmin;
+  background-color: #2e8b57cc;
+}
+
+body.near-ship #touch-interact {
+  display: flex;
+}
+
+#touch-pause {
+  right: 4vmin;
+  top: 4vmin;
+  width: 10vmin;
+  height: 10vmin;
+  font-size: 3.5vmin;
+  background-color: #191724aa;
+}
+
+/* Key/button glyph hints don't apply to touch, and would sit under the DASH button */
+body.touch-mode .tooltip {
+  visibility: hidden;
 }

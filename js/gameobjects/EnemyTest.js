@@ -8,6 +8,7 @@ import { InputHandler } from "./InputHandler.js";
 import { ScreenShake } from "../components/ScreenShake.js";
 import { DropShadow } from "../components/DropShadow.js";
 import { SquashAndStretch } from "../components/SquashAndStretch.js";
+import { Engine } from "../core/Engine.js";
 import { soundManager } from '../utils/SoundManager.js';
 import { SoundEffects } from '../utils/SoundEffects.js';
 
@@ -86,6 +87,7 @@ export class EnemyTest extends GameObject {
     this.addComponent(damagingCollider);
 
     hitboxCollider.onTriggerStay = (other) => {
+      if (this.isDestroyed) return; // already killed earlier in this collision pass
       if (other.gameObject.name !== "Player") return;
       if (!other.gameObject.isDashing) return;
       this.dieBurst.playSystem();
@@ -100,6 +102,7 @@ export class EnemyTest extends GameObject {
         );
       }
       soundManager.playSound(SoundEffects.SPLAT);
+      Engine.instance.hitStop(0.06);
       this.destroy();
       return;
     };

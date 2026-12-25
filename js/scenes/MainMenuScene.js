@@ -29,32 +29,12 @@ export class MainMenuScene extends Scene {
     ToolTipManager.getInstance().showMainMenuToolTip();
     // This stuff down here should probably go to the ui manager itself not here lol but whatevs.
     uiManager.startButton.disabled = false;
-    uiManager.startButton.addEventListener("click", function () {
-      soundManager.playSound(SoundEffects.BUTTON);
-      uiManager.startButton.disabled = true;
-      UIManager.instance.closeMenu();
-      uiManager.blackScreen.classList.remove("activated");
-      void uiManager.blackScreen.offsetWidth;
-      uiManager.blackScreen.classList.add("activated");
-      setTimeout(() => {
-        Engine.instance.loadScene(new MainScene());
-      }, 500);
-      ToolTipManager.getInstance().closeToolTip();
-    });
-    uiManager.retryButton.addEventListener("click", function () {
-      uiManager.retryButton.disabled = true;
-      UIManager.instance.closeMenu();
-      ToolTipManager.getInstance().closeToolTip();
-      Engine.instance.loadScene(new MainScene());
-      soundManager.playSound(SoundEffects.BUTTON);
-    });
-    uiManager.backtoMenuButton.addEventListener("click", function () {
-      UIManager.instance.closeMenu();
-      soundManager.playSound(SoundEffects.BUTTON);
-      setTimeout(() => {
-        Engine.instance.loadScene(new MainMenuScene());
-      }, 500);
-    });
+    // UIManager persists across scenes, so only wire its buttons the first time this scene loads
+    // (otherwise returning to the menu stacks handlers and Start loads the level twice)
+    if (!uiManager.menuButtonsWired) {
+      uiManager.menuButtonsWired = true;
+      this.wireMenuButtons(uiManager);
+    }
 
     new Pickup(100, -100);
     new Pickup(150, -50);
@@ -125,6 +105,36 @@ export class MainMenuScene extends Scene {
 
     // For now just load the main scene
     // this.loadMainScene();
+  }
+
+  wireMenuButtons(uiManager) {
+    uiManager.startButton.addEventListener("click", function () {
+      soundManager.playSound(SoundEffects.BUTTON);
+      uiManager.startButton.disabled = true;
+      UIManager.instance.closeMenu();
+      uiManager.blackScreen.classList.remove("activated");
+      void uiManager.blackScreen.offsetWidth;
+      uiManager.blackScreen.classList.add("activated");
+      setTimeout(() => {
+        Engine.instance.loadScene(new MainScene());
+      }, 500);
+      ToolTipManager.getInstance().closeToolTip();
+    });
+    uiManager.retryButton.addEventListener("click", function () {
+      uiManager.retryButton.disabled = true;
+      UIManager.instance.closeMenu();
+      ToolTipManager.getInstance().closeToolTip();
+      Engine.instance.loadScene(new MainScene());
+      soundManager.playSound(SoundEffects.BUTTON);
+    });
+    uiManager.backtoMenuButton.addEventListener("click", function () {
+      uiManager.backtoMenuButton.disabled = true;
+      UIManager.instance.closeMenu();
+      soundManager.playSound(SoundEffects.BUTTON);
+      setTimeout(() => {
+        Engine.instance.loadScene(new MainMenuScene());
+      }, 500);
+    });
   }
 
   loadMainScene() {

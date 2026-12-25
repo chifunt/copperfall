@@ -8,45 +8,45 @@ export class CollisionSystem {
   }
 
   update(deltaTime) {
-    const colliders = this.gatherColliders();
-    // naive all-pairs
-    for (let i = 0; i < colliders.length; i++) {
-      for (let j = i + 1; j < colliders.length; j++) {
-        const cA = colliders[i];
-        const cB = colliders[j];
-
-        // check if they're on the same layer, or can do cross-layer collisions
-        // if (cA.layer !== cB.layer) continue; // optional layer check
-
-        // detect collision
-        const result = this.checkCollision(cA, cB);
-        if (result) {
-          // Colliding
-          this.handleCollision(cA, cB);
-        } else {
-          // Not colliding
-          this.handleSeparation(cA, cB);
-        }
+    const { dynamic, static: staticColliders } = this.gatherColliders();
+    // Like Unity, a pair is only tested when at least one side has a Rigidbody.
+    // Static scenery (rocks, pickups, zones) never needs testing against itself,
+    // which skips the vast majority of pairs in a chunk-filled world.
+    for (let i = 0; i < dynamic.length; i++) {
+      const cA = dynamic[i];
+      for (let j = i + 1; j < dynamic.length; j++) {
+        this.testPair(cA, dynamic[j]);
+      }
+      for (let j = 0; j < staticColliders.length; j++) {
+        this.testPair(cA, staticColliders[j]);
       }
     }
+  }
 
-    // debug draw after checking collisions
-    if (this.engine.debugMode) {
-      this.debugDrawColliders(colliders);
+  testPair(cA, cB) {
+    if (cA.gameObject === cB.gameObject) return; // an object's own colliders never interact
+    if (this.checkCollision(cA, cB)) {
+      this.handleCollision(cA, cB);
+    } else {
+      this.handleSeparation(cA, cB);
     }
   }
 
   gatherColliders() {
-    // Gather all colliders in the scene
-    const colliders = [];
+    // Gather all colliders in the scene, split by whether their object can move
+    const dynamic = [];
+    const staticColliders = [];
     for (const obj of this.engine.gameObjects) {
+      if (obj.isDestroyed) continue; // destroyed earlier this frame, e.g. a killed enemy
+      let list = null;
       for (const comp of obj.components) {
         if (comp instanceof BoxCollider || comp instanceof CircleCollider) {
-          colliders.push(comp);
+          list ??= obj.getComponent(Rigidbody) ? dynamic : staticColliders;
+          list.push(comp);
         }
       }
     }
-    return colliders;
+    return { dynamic, static: staticColliders };
   }
 
   checkCollision(cA, cB) {
@@ -329,7 +329,9 @@ export class CollisionSystem {
     }
   }
 
-  debugDrawColliders(colliders) {
+  debugDrawColliders() {
+    const { dynamic, static: staticColliders } = this.gatherColliders();
+    const colliders = dynamic.concat(staticColliders);
     const ctx = this.engine.ctx;
     const camera = this.engine.camera;
     const canvas = this.engine.canvas;

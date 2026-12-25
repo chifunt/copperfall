@@ -245,21 +245,8 @@ export class ParticleSystem extends Component {
       // Determine fill color with opacity
       let fillColor = this.color;
       if (this.opacityOverTime) {
-        // Ensure color is in a format that can accept alpha
-        // We'll assume `this.color` is a valid CSS color string without alpha
-        // We'll use a temporary canvas to parse the color and apply opacity
-        const tempCtx = document.createElement("canvas").getContext("2d");
-        tempCtx.fillStyle = this.color;
-        const computedColor = tempCtx.fillStyle; // This converts the color to rgb(a) format
-
-        // Extract RGB values
-        const rgba = this.parseRGBA(computedColor);
-        if (rgba) {
-          fillColor = `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, ${p.opacity})`;
-        } else {
-          // Fallback if parsing fails
-          fillColor = `rgba(255, 255, 255, ${p.opacity})`;
-        }
+        const rgba = this.getBaseRGBA();
+        fillColor = `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, ${p.opacity})`;
       }
 
       ctx.save();
@@ -277,6 +264,22 @@ export class ParticleSystem extends Component {
       ctx.fill();
       ctx.restore();
     }
+  }
+
+  /**
+   * Resolves this.color (any CSS color) to RGB components once, using a
+   * scratch canvas to normalize it, and caches the result.
+   * @returns {Object} - { r, g, b, a }
+   */
+  getBaseRGBA() {
+    if (this.cachedColorSource !== this.color) {
+      const tempCtx = document.createElement("canvas").getContext("2d");
+      tempCtx.fillStyle = this.color;
+      // Fallback to white if parsing fails
+      this.cachedRGBA = this.parseRGBA(tempCtx.fillStyle) || { r: 255, g: 255, b: 255, a: 1 };
+      this.cachedColorSource = this.color;
+    }
+    return this.cachedRGBA;
   }
 
   /**

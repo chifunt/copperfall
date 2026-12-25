@@ -58,7 +58,7 @@ export class HUD extends Component {
 
         if (currentCharges < this.prevDashCharges) {
             // Dash used
-            this.chargeContainer.classList.remove("charge-container-flash");
+            this.chargeContainer.classList.remove("charge-container-flash", "charge-container-empty");
             void this.chargeContainer.offsetWidth; // Trigger reflow
             this.chargeContainer.classList.add("charge-container-flash");
 
@@ -66,6 +66,7 @@ export class HUD extends Component {
             this.updateDashed();
         }
 
+        const previousCharges = this.prevDashCharges;
         this.prevDashCharges = currentCharges;
 
         const chargeDivs = this.chargeContainer.querySelectorAll(".charge");
@@ -73,10 +74,31 @@ export class HUD extends Component {
         chargeDivs.forEach((chargeDiv, index) => {
             if (index < currentCharges) {
                 chargeDiv.classList.add("charge-active");
+                // Pop charges that just refilled (not on the very first HUD sync)
+                if (previousCharges !== null && index >= previousCharges) {
+                    this.restartAnimation(chargeDiv, "charge-pop");
+                }
             } else {
                 chargeDiv.classList.remove("charge-active");
             }
         });
+    }
+
+    /**
+     * Shakes the charge meter when the player tries to dash with no charges left.
+     */
+    showNoCharges() {
+        this.chargeContainer.classList.remove("charge-container-flash");
+        this.restartAnimation(this.chargeContainer, "charge-container-empty");
+    }
+
+    /**
+     * Removes and re-adds a CSS class so its animation plays again from the start.
+     */
+    restartAnimation(element, className) {
+        element.classList.remove(className);
+        void element.offsetWidth; // Trigger reflow
+        element.classList.add(className);
     }
 
     /**
@@ -172,6 +194,7 @@ export class HUD extends Component {
      */
     removeHud() {
         this.hudContainer.style.display = "none";
+        document.body.classList.remove("in-game"); // hides touch controls
     }
 
     /**
@@ -180,5 +203,6 @@ export class HUD extends Component {
     showHud() {
         if (this.hudContainer.style.display === "flex") return; // Use '===' for comparison
         this.hudContainer.style.display = "flex";
+        document.body.classList.add("in-game");
     }
 }

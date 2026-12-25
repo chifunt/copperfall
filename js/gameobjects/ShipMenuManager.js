@@ -181,6 +181,8 @@ export class ShipMenuManager extends GameObject {
         }
       }
 
+      item.priceElement = priceP;
+
       // Attach event listener for purchase
       btn.addEventListener("click", () => {
         this.handlePurchase(item, priceP, btn, containerDiv, index);
@@ -287,7 +289,21 @@ export class ShipMenuManager extends GameObject {
       const canBuy = canAfford && !maxedOut && !isHealAndAtFullHealth;
 
       btn.disabled = !canBuy;
+
+      // Explain *why* a button is disabled: price in red if too expensive, MAX once fully upgraded
+      if (item.priceElement) {
+        item.priceElement.textContent = maxedOut ? "MAX" : item.cost;
+        item.priceElement.classList.toggle("maxed", maxedOut);
+        item.priceElement.classList.toggle("unaffordable", !maxedOut && !canAfford);
+      }
     });
+
+    // A purchase can disable the focused button (e.g. now unaffordable); keep focus on something usable
+    const menuOpen = UIManager.getInstance().activeMenu === this.shipMenu;
+    const focused = document.activeElement;
+    if (menuOpen && (!this.buttons.includes(focused) || focused.disabled)) {
+      this.focusFirstEnabledButton();
+    }
   }
 
   /**

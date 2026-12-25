@@ -10,6 +10,16 @@
 
 <body>
   <canvas id="canvas"></canvas>
+  <div id="touch-controls" aria-hidden="true">
+    <div id="touch-stick-zone">
+      <div id="touch-stick-base">
+        <div id="touch-stick-knob"></div>
+      </div>
+    </div>
+    <div id="touch-pause" class="touch-button">II</div>
+    <div id="touch-interact" class="touch-button">SHIP</div>
+    <div id="touch-dash" class="touch-button">DASH</div>
+  </div>
   <div id="ui-container">
     <div id="hud-container">
       <div id="hud">
@@ -38,9 +48,11 @@
     <div id="main-menu-container" class="menu">
       <h1>Copperfall</h1>
       <h2>A Game by Joshua Tjhie</h2>
+      <p class="tagline">Dash through the caves, gather copper and repair your ship to escape.</p>
       <button autofocus>Start</button>
     </div>
     <div id="ship-menu-container" class="menu">
+      <button id="ship-menu-close" aria-label="Close ship menu">✕</button>
       <h2>Broken Ship</h2>
       <div id="copper-count-container">
         <img src="./assets/images/copper.png" alt="copper">
@@ -85,9 +97,18 @@
     </div>
     <div id="pause-menu-container" class="menu">
       <h2>GAME PAUSED</h2>
-      <h2>(NOT ACTUALLY)</h2>
-      <p>just go to a safe spot</p>
-      <!-- <button>RESUME</button> -->
+      <p class="pause-goal">Collect copper, return to your crashed ship and repair it twice to escape.</p>
+      <div class="controls-list">
+        <p>Move</p>
+        <div><div class="keyboard-key">W</div><div class="keyboard-key">A</div><div class="keyboard-key">S</div><div class="keyboard-key">D</div><p>/</p><div class="console-key joystick">L</div></div>
+        <p>Dash &middot; smashes cracked rocks and enemies</p>
+        <div><div class="keyboard-key spacebar">SPACEBAR</div><p>/</p><div class="console-key x">X</div></div>
+        <p>Open ship menu (at the ship)</p>
+        <div><div class="keyboard-key">E</div><p>/</p><div class="console-key a">A</div></div>
+        <p>Pause</p>
+        <div><div class="keyboard-key esc">Esc</div><p>/</p><div class="console-key">&#9776;</div></div>
+      </div>
+      <button>Resume</button>
     </div>
     <div id="win-menu-container" class="menu">
       <h2>SUCCESSFULLY ESCAPED</h2>
@@ -116,7 +137,7 @@
       <div class="console-key joystick">L</div>
       <p>/</p>
       <div class="keyboard-key">W</div>
-      <div class="keyboard-key">A</div>
+      <div class="keyboard-key">S</div>
       <p>| Select with</p>
       <div class="console-key a">A</div>
       <p>/</p>

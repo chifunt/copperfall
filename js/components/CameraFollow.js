@@ -63,7 +63,9 @@ export class CameraFollow extends Component {
 
     // Apply easing function to smoothness
     const t = Math.min(this.smoothness, 1); // Clamp t to [0,1]
-    const easedT = this.easingFunction(t);
+    // easedT is tuned as a per-frame blend at 60fps; rescale it by the real
+    // frame time so the camera feels the same at 30, 60 or 120Hz.
+    const easedT = 1 - Math.pow(1 - this.easingFunction(t), deltaTime * 60);
 
     // Interpolate camera position towards desired position using easedT
     const nextX = currentX + deltaCamX * easedT;

@@ -6,6 +6,9 @@ import { CameraObject } from "../gameobjects/CameraObject.js";
 import { UIManager } from "../gameobjects/UIManager.js";
 import { ToolTipManager } from "../gameobjects/ToolTipManager.js";
 import { ChunkManager } from "../gameobjects/ChunkManager.js";
+import { Spaceship } from "../gameobjects/Spaceship.js";
+import { CompassIndicator } from "../components/CompassIndicator.js";
+import { Engine } from "../core/Engine.js";
 
 export class MainScene extends Scene {
   onStart() {
@@ -22,5 +25,9 @@ export class MainScene extends Scene {
 
     // Instantiate Chunk Generator Here
     const chunkManager = new ChunkManager(player, {});
+
+    // Point the compass at the crashed ship from the start, so the goal is never a mystery
+    const spaceship = Engine.instance.gameObjects.find(o => o instanceof Spaceship && !o.isDestroyed);
+    player.getComponent(CompassIndicator).setTarget(spaceship);
   }
 }

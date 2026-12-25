@@ -1,5 +1,8 @@
 import { GameObject } from "../core/GameObject.js";
 import { ToolTipManager } from "./ToolTipManager.js";
+import { Engine } from "../core/Engine.js";
+import { soundManager } from '../utils/SoundManager.js';
+import { SoundEffects } from '../utils/SoundEffects.js';
 
 export class UIManager extends GameObject {
   static instance = null;
@@ -28,6 +31,24 @@ export class UIManager extends GameObject {
     this.startButton = document.querySelector("#main-menu-container button");
     this.retryButton = document.querySelector("#game-over-container button");
     this.backtoMenuButton = document.querySelector("#win-menu-container button");
+    this.resumeButton = document.querySelector("#pause-menu-container button");
+    this.shipCloseButton = document.querySelector("#ship-menu-close");
+
+    // These menus freeze the world while open, so shopping or stepping away is safe
+    this.pausingMenus = new Set([this.pauseMenu, this.shipMenu]);
+
+    for (const button of [this.resumeButton, this.shipCloseButton]) {
+      button.addEventListener("click", () => {
+        soundManager.playSound(SoundEffects.BUTTON);
+        this.closeMenu();
+      });
+    }
+
+    // Let the mouse move focus, so hover and keyboard/gamepad focus never highlight two buttons at once
+    document.querySelector("#ui-container").addEventListener("mouseover", (e) => {
+      const button = e.target.closest("button");
+      if (button && !button.disabled && document.activeElement !== button) button.focus();
+    });
 
     this.activeMenu = null;
     this.isAnimating = false; // Flag to handle animation state
@@ -99,6 +120,7 @@ export class UIManager extends GameObject {
 
     this.activeMenu = menu;
     this.activeMenu.style.display = "flex";
+    if (this.pausingMenus.has(menu)) this.setGamePaused(true);
 
     // **Remove both animation classes to reset any previous states**
     this.activeMenu.classList.remove("tofadein", "tofadeout");
@@ -116,6 +138,15 @@ export class UIManager extends GameObject {
     };
 
     this.activeMenu.addEventListener("animationend", onAnimationEnd);
+  }
+
+  /**
+   * Freezes or resumes gameplay time (the HTML menus keep animating).
+   * @param {boolean} paused
+   */
+  setGamePaused(paused) {
+    Engine.instance.paused = paused;
+    document.body.classList.toggle("game-paused", paused); // hides touch controls under menus
   }
 
   /**
@@ -157,6 +188,7 @@ export class UIManager extends GameObject {
   }
 
   openWinMenu() {
+    this.backtoMenuButton.disabled = false;
     this.openMenu(this.winMenu);
   }
 
@@ -197,6 +229,8 @@ export class UIManager extends GameObject {
       this.isAnimating = false; // Reset animation flag
       this.activeMenu.removeEventListener("animationend", onAnimationEnd);
       this.activeMenu.style.display = "none";
+      if (this.activeMenu.contains(document.activeElement)) document.activeElement.blur();
+      if (this.pausingMenus.has(this.activeMenu)) this.setGamePaused(false);
 
       // Dispatch event indicating a menu has been closed
       this.dispatchEvent("menuClosed", { menu: this.activeMenu });
@@ -217,6 +251,9 @@ export class UIManager extends GameObject {
     }
     if (this.activeMenu == this.winMenu) {
       this.backtoMenuButton.focus();
+    }
+    if (this.activeMenu == this.pauseMenu) {
+      this.resumeButton.focus();
     }
   }
 }

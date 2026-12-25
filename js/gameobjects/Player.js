@@ -18,6 +18,7 @@ import { ToolTipManager } from "./ToolTipManager.js";
 import { CompassIndicator } from "../components/CompassIndicator.js";
 import { soundManager } from '../utils/SoundManager.js';
 import { SoundEffects } from '../utils/SoundEffects.js';
+import { Engine } from "../core/Engine.js";
 
 export class Player extends GameObject {
     constructor() {
@@ -149,6 +150,7 @@ export class Player extends GameObject {
                 this.spaceship = other.gameObject;
                 this.getComponent(CompassIndicator).setTarget(other.gameObject);
                 this.isInSpaceshipZone = true;
+                document.body.classList.add("near-ship"); // reveals the touch SHIP button
                 ToolTipManager.getInstance().showOpenShipMenuToolTip();
             }
         };
@@ -157,6 +159,7 @@ export class Player extends GameObject {
             if (other.gameObject.name === "Spaceship" && other.isTrigger) {
                 // console.log("PLAYER OUTSIDE RANGE FOR SPACESHIP INTERACtION");
                 this.isInSpaceshipZone = false;
+                document.body.classList.remove("near-ship");
                 ToolTipManager.getInstance().closeToolTip();
             }
         };
@@ -165,20 +168,32 @@ export class Player extends GameObject {
         const rb = new Rigidbody();
         this.addComponent(rb);
 
-        // Register action callbacks
-        this.inputHandler.on(Actions.DASH, this.startDash.bind(this));
-        this.inputHandler.on(Actions.INTERACT, this.interact.bind(this));
-        this.inputHandler.on(Actions.PAUSE, this.pause.bind(this));
-        this.inputHandler.on(Actions.HELP, this.help.bind(this));
-        this.inputHandler.on(Actions.BACK, this.back.bind(this));
+        // Register action callbacks (kept so destroy() can unregister them;
+        // the InputHandler and UIManager outlive the player across retries)
+        this.actionHandlers = {
+            [Actions.DASH]: this.startDash.bind(this),
+            [Actions.INTERACT]: this.interact.bind(this),
+            [Actions.PAUSE]: this.pause.bind(this),
+            [Actions.HELP]: this.help.bind(this),
+            [Actions.BACK]: this.back.bind(this),
+        };
+        for (const [action, handler] of Object.entries(this.actionHandlers)) {
+            this.inputHandler.on(action, handler);
+        }
 
         // Initialize playerCanMove flag
         this.playerCanMove = true;
 
         // Listen to UIManager's menuOpened and menuClosed events
         const uiManager = UIManager.getInstance();
-        uiManager.addEventListener("menuOpened", this.onMenuOpened.bind(this));
-        uiManager.addEventListener("menuClosed", this.onMenuClosed.bind(this));
+        this.boundOnMenuOpened = this.onMenuOpened.bind(this);
+        this.boundOnMenuClosed = this.onMenuClosed.bind(this);
+        uiManager.addEventListener("menuOpened", this.boundOnMenuOpened);
+        uiManager.addEventListener("menuClosed", this.boundOnMenuClosed);
+
+        // Pause automatically when the player tabs or clicks away
+        this.boundAutoPause = () => this.pause();
+        window.addEventListener("blur", this.boundAutoPause);
 
         this.isDead = false;
 
@@ -242,6 +257,19 @@ export class Player extends GameObject {
             maxInitialSpeed: 200
         });
         this.damagedBurst.transform.position = this.transform.position;
+        this.collectBurst = new ParticleSystemObject("CollectBurst", {
+            burst: true,
+            burstCount: 8,
+            spawnRadius: 6,
+            color: "rgba(246, 193, 119, .9)",
+            particleLifetime: 0.3,
+            sizeOverTime: true,
+            playOnWake: false,
+            loop: false,
+            startSize: 5,
+            minInitialSpeed: 80,
+            maxInitialSpeed: 160,
+        });
         this.trailOffset = { x: 0, y: 12 }; // offset behind player if desired
 
         this.addComponent(new CompassIndicator({
@@ -309,6 +337,7 @@ export class Player extends GameObject {
         }
 
         soundManager.playSound(SoundEffects.HURT);
+        Engine.instance.hitStop(0.1);
 
         // Trigger controller rumble for damage
         this.inputHandler.triggerRumble(200, 400, 1.0, 0.5); // 300ms duration, strong 1.0, weak 1.0
@@ -345,9 +374,15 @@ export class Player extends GameObject {
     updateInvulnerability(deltaTime) {
         if (this.isInvulnerable) {
             this.invulnerabilityTimer -= deltaTime;
+            // Blink while invulnerable so it's clear enemies can't hurt you yet
+            const spriteRenderer = this.getComponent(SpriteRenderer);
+            if (spriteRenderer) {
+                spriteRenderer.opacity = Math.floor(this.invulnerabilityTimer * 12) % 2 === 0 ? 1 : 0.35;
+            }
             if (this.invulnerabilityTimer <= 0) {
                 this.isInvulnerable = false;
                 this.getComponent(SpriteRenderer).setImage(this.img);
+                this.getComponent(SpriteRenderer).opacity = 1;
                 this.invulnerabilityTimer = 0;
                 if (this.debugLogs) {
                     console.log("Player is no longer invulnerable.");
@@ -367,6 +402,9 @@ export class Player extends GameObject {
         }
         this.inputHandler.triggerRumble(200, 50, 0, .2);
         this.copper += amount;
+        this.collectBurst.transform.position.x = this.transform.position.x;
+        this.collectBurst.transform.position.y = this.transform.position.y + 15;
+        this.collectBurst.playSystem();
         soundManager.playSound(SoundEffects.COIN);
         // console.log(`Player gained ${amount} copper. Total Copper: ${this.copper}`);
     }
@@ -397,6 +435,7 @@ export class Player extends GameObject {
      * @param {Gamepad|GameObject} collector - The source of the dash action.
      */
     startDash(collector) {
+        if (this.isDead) return;
         if (!this.playerCanMove) {
             if (this.debugLogs) {
                 console.log("Dash attempted while player cannot move (menu active).");
@@ -417,6 +456,7 @@ export class Player extends GameObject {
                 console.log("Dash attempted with no available dash charges.");
             }
             soundManager.playSound(SoundEffects.NOPE);
+            this.getComponent(HUD).showNoCharges();
             return;
         }
 
@@ -542,6 +582,12 @@ export class Player extends GameObject {
      */
     pause(collector) {
         if (this.isDead) return;
+        const uiManager = UIManager.instance;
+        if (uiManager.activeMenu === uiManager.pauseMenu) {
+            // Pause again to resume (Esc already closes it via BACK)
+            uiManager.closeMenu();
+            return;
+        }
         if (!this.playerCanMove) {
             if (this.debugLogs) {
                 console.log("Pause attempted while player cannot move (menu active).");
@@ -549,10 +595,7 @@ export class Player extends GameObject {
             return;
         }
 
-        // console.log(`${this.name} paused the game!`);
-        // Implement pause logic, e.g., show pause menu
-        // no need to implement pause for now?
-        UIManager.instance.openPauseMenu();
+        uiManager.openPauseMenu();
     }
 
     /**
@@ -584,6 +627,21 @@ export class Player extends GameObject {
         // Implement back logic, e.g., close a menu, return to previous state
         if (!this) return;
         UIManager.instance.closeMenu();
+    }
+
+    /**
+     * Unregisters input/UI listeners so a dead or replaced player stops reacting.
+     */
+    destroy() {
+        for (const [action, handler] of Object.entries(this.actionHandlers)) {
+            this.inputHandler.off(action, handler);
+        }
+        const uiManager = UIManager.getInstance();
+        uiManager.removeEventListener("menuOpened", this.boundOnMenuOpened);
+        uiManager.removeEventListener("menuClosed", this.boundOnMenuClosed);
+        window.removeEventListener("blur", this.boundAutoPause);
+        document.body.classList.remove("near-ship");
+        super.destroy();
     }
 
     /**
@@ -713,8 +771,8 @@ export class Player extends GameObject {
                 */
             }
 
-            // Apply easing function to progress (easeOutQuad for smooth deceleration)
-            const easingFactor = EasingFunctions.easeOutQuad(progress);
+            // Burst out at full speed, then ease to a stop (same distance as the old ramp-up curve)
+            const easingFactor = 1 - EasingFunctions.easeInQuad(progress);
 
             // Calculate current dash speed with easing
             const currentDashSpeed = this.dashSpeed * easingFactor;

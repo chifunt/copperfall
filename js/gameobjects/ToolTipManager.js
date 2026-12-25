@@ -145,6 +145,11 @@ export class ToolTipManager extends GameObject {
   _displayToolTip(toolTip) {
     return new Promise((resolve) => {
       this.isAnimating = true; // Set animation flag
+      // Showing a new tooltip without a close in between would otherwise leave the old one stuck on screen
+      if (this.activeToolTip && this.activeToolTip !== toolTip) {
+        this.activeToolTip.classList.remove("tofadein", "tofadeout");
+        this.activeToolTip.style.display = "none";
+      }
       this.activeToolTip = toolTip;
       this.activeToolTip.style.display = "flex";
 

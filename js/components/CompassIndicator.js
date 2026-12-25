@@ -141,9 +141,9 @@ export class CompassIndicator extends Component {
         ctx.lineTo( arrowPxWidth, 0);
         ctx.closePath();
 
-        ctx.fillStyle   = "rgba(255, 0, 0, 0.5)";
+        ctx.fillStyle   = "rgba(246, 193, 119, 0.8)"; // copper-gold: "this way to the ship"
         ctx.strokeStyle = "black";
-        ctx.lineWidth   = 2;
+        ctx.lineWidth   = arrowPxWidth * 0.15; // scales with resolution like the arrow itself
 
         ctx.fill();
         ctx.stroke();

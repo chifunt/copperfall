@@ -22,6 +22,17 @@ export class Engine {
     };
     this.activeScene = null;
     this.debugMode = false;
+
+    // Time control: frame deltas are clamped so a hitch or a background tab
+    // can't fling objects through walls, and gameplay time can be frozen
+    // (pause menus) or briefly stopped for impact frames (hit-stop).
+    this.maxDeltaTime = 1 / 30;
+    // Frames are simulated in steps no longer than this, so a max-speed dash
+    // (1700 units/s) moves less than half the player's height per collision pass
+    // and can't slip past a wall of 40 unit rocks
+    this.maxStepTime = 1 / 110;
+    this.paused = false;
+    this.hitStopTimer = 0;
     this.setupResizeListener();
 
     this.collisionSystem = new CollisionSystem(this);
@@ -34,6 +45,8 @@ export class Engine {
     if (this.activeScene) {
       this.activeScene.destroy(); // Clean up the previous scene
     }
+    this.paused = false;
+    this.hitStopTimer = 0;
     this.activeScene = scene;
     this.activeScene.start(); // Initialize the new scene
   }
@@ -42,6 +55,8 @@ export class Engine {
     const resizeCanvas = () => {
       const windowWidth = window.innerWidth;
       const windowHeight = window.innerHeight;
+      // Render at device resolution (capped) so the hand-drawn sprites stay crisp on HiDPI screens
+      const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
 
       // Maintain stated aspect ratio
       const aspectRatio = 16 / 9;
@@ -57,8 +72,9 @@ export class Engine {
         canvasWidth = windowHeight * aspectRatio;
       }
 
-      this.canvas.width = canvasWidth;
-      this.canvas.height = canvasHeight;
+      this.canvas.width = Math.round(canvasWidth * pixelRatio);
+      this.canvas.height = Math.round(canvasHeight * pixelRatio);
+      this.ctx.imageSmoothingQuality = "high";
 
       this.updateCameraScale();
     };
@@ -77,6 +93,14 @@ export class Engine {
 
     // If you want to fill the entire canvas while maintaining aspect ratio:
     this.camera.scale = Math.min(scaleX, scaleY);
+  }
+
+  /**
+   * Freezes gameplay for a few frames to sell an impact. Rendering continues.
+   * @param {number} duration - Seconds of frozen gameplay time.
+   */
+  hitStop(duration) {
+    this.hitStopTimer = Math.max(this.hitStopTimer, duration);
   }
 
   addGameObject(gameObject) {
@@ -128,8 +152,16 @@ export class Engine {
 
   start() {
     const gameLoop = (currentTime) => {
-      const deltaTime = (currentTime - this.lastTime) / 1000;
+      const realDeltaTime = this.lastTime ? Math.min((currentTime - this.lastTime) / 1000, this.maxDeltaTime) : 0;
       this.lastTime = currentTime;
+
+      let deltaTime = realDeltaTime;
+      if (this.paused) {
+        deltaTime = 0;
+      } else if (this.hitStopTimer > 0) {
+        this.hitStopTimer -= realDeltaTime;
+        deltaTime = 0;
+      }
 
       this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
 
@@ -152,16 +184,26 @@ export class Engine {
         return 0; // neither has a renderer
       });
 
+      // Simulate first, then draw, so every object renders the same post-collision state
+      const steps = Math.max(1, Math.ceil(deltaTime / this.maxStepTime));
+      const stepTime = deltaTime / steps;
+      for (let step = 0; step < steps; step++) {
+        for (const object of this.gameObjects) {
+          object.update(stepTime);
+        }
+        if (!this.paused) {
+          this.collisionSystem.update(stepTime);
+        }
+      }
+
       for (const object of this.gameObjects) {
-        object.update(deltaTime);
         object.render(this.ctx);
       }
 
       if (this.debugMode) {
         this.renderGrid();
+        this.collisionSystem.debugDrawColliders();
       }
-
-      this.collisionSystem.update(deltaTime);
 
       requestAnimationFrame(gameLoop);
     };

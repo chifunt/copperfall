@@ -5,6 +5,7 @@ import { ScreenShake } from "../components/ScreenShake.js";
 import { InputHandler } from "./InputHandler.js";
 import { DropShadow } from "../components/DropShadow.js";
 import { ParticleSystemObject } from "./ParticleSystemObject.js";
+import { Engine } from "../core/Engine.js";
 import { soundManager } from '../utils/SoundManager.js';
 import { SoundEffects } from '../utils/SoundEffects.js';
 
@@ -66,7 +67,8 @@ export class DestructibleRock extends GameObject {
     this.addComponent(triggerCollider);
 
     triggerCollider.onTriggerStay = (other) => {
-      if (!other.gameObject.name == "Player") return;
+      if (this.isDestroyed) return; // already broken earlier in this collision pass
+      if (other.gameObject.name !== "Player") return;
       if (!other.gameObject.isDashing) return;
       // console.log("PLAYER BROKE ROCK");
       this.rockBurst.playSystem();
@@ -81,6 +83,7 @@ export class DestructibleRock extends GameObject {
       }
       InputHandler.getInstance().triggerRumble(200, 100, .2, .5);
       soundManager.playSound(SoundEffects.ROCK);
+      Engine.instance.hitStop(0.035);
       this.destroy();
     }
   }

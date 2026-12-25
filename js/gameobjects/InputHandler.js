@@ -44,9 +44,10 @@ export class InputHandler extends GameObject {
         };
         this.direction = { x: 0, y: 0 }; // Final normalized direction
 
-        // Separate direction vectors for keyboard and gamepad
+        // Separate direction vectors for keyboard, gamepad and touch
         this.keyboardDirection = { x: 0, y: 0 };
         this.gamepadDirection = { x: 0, y: 0 };
+        this.touchDirection = { x: 0, y: 0 };
 
         // Flag to determine which input source to use
         this.usingController = false;
@@ -62,18 +63,23 @@ export class InputHandler extends GameObject {
         this.previousGamepadButtonStates = {}; // { gamepadIndex: [bool, ...] }
         this.previousGamepadAxisStates = {}; // { gamepadIndex: { axisIndex: bool, ... } }
 
-        // Define action key mappings
+        // Define action key mappings (keys are matched lowercase, so Caps Lock/Shift don't break them)
         this.actionKeyMap = {
             h: Actions.HELP,
-            Escape: [Actions.BACK, Actions.PAUSE],
+            escape: [Actions.BACK, Actions.PAUSE],
+            p: Actions.PAUSE,
             " ": Actions.DASH,
             e: Actions.INTERACT,
             // Added mappings for up and down actions
             w: Actions.UP,
             s: Actions.DOWN,
-            ArrowUp: Actions.UP,
-            ArrowDown: Actions.DOWN,
+            arrowup: Actions.UP,
+            arrowdown: Actions.DOWN,
         };
+
+        // Actions that keep firing while a key is held (menu navigation).
+        // Everything else fires once per press, matching the gamepad behaviour.
+        this.repeatableActions = new Set([Actions.UP, Actions.DOWN]);
 
         // Define controller button mappings
         this.controllerButtonActionMap = {
@@ -110,6 +116,97 @@ export class InputHandler extends GameObject {
         window.addEventListener("keyup", (e) => this.handleKeyUp(e));
         window.addEventListener("gamepadconnected", (e) => this.handleGamepadConnected(e));
         window.addEventListener("gamepaddisconnected", (e) => this.handleGamepadDisconnected(e));
+        // Keyups are lost while the window is unfocused, so forget held keys to avoid "stuck" movement
+        window.addEventListener("blur", () => this.releaseAllKeys());
+
+        this.setupTouchControls();
+    }
+
+    // -------------------- Touch Handling --------------------
+
+    /**
+     * Wires the on-screen controls: a floating stick on the left half of the
+     * screen plus dash / interact / pause buttons. They only show up once a
+     * finger touches the screen (body.touch-mode), so desktop is unaffected.
+     */
+    setupTouchControls() {
+        const controls = document.querySelector("#touch-controls");
+        if (!controls) return;
+
+        window.addEventListener("pointerdown", (e) => {
+            if (e.pointerType === "touch") document.body.classList.add("touch-mode");
+        }, { capture: true });
+
+        const zone = controls.querySelector("#touch-stick-zone");
+        const base = controls.querySelector("#touch-stick-base");
+        const knob = controls.querySelector("#touch-stick-knob");
+        let stickPointer = null;
+        let origin = null;
+
+        const moveStick = (e) => {
+            if (e.pointerId !== stickPointer) return;
+            const radius = base.offsetWidth / 2;
+            const dx = e.clientX - origin.x;
+            const dy = e.clientY - origin.y;
+            const length = Math.hypot(dx, dy);
+            const knobDistance = Math.min(length, radius);
+            const unitX = length > 0 ? dx / length : 0;
+            const unitY = length > 0 ? dy / length : 0;
+            knob.style.transform = `translate(${unitX * knobDistance}px, ${unitY * knobDistance}px)`;
+
+            // Full speed well before the rim, so small thumb movements feel responsive
+            const strength = Math.min(1, length / (radius * 0.6));
+            if (strength < this.deadzone) {
+                this.touchDirection = { x: 0, y: 0 };
+            } else {
+                this.touchDirection = { x: unitX * strength, y: -unitY * strength }; // screen y points down
+            }
+        };
+
+        const endStick = (e) => {
+            if (e.pointerId !== stickPointer) return;
+            stickPointer = null;
+            this.touchDirection = { x: 0, y: 0 };
+            knob.style.transform = "";
+            base.classList.remove("active");
+        };
+
+        zone.addEventListener("pointerdown", (e) => {
+            if (stickPointer !== null) return;
+            e.preventDefault();
+            stickPointer = e.pointerId;
+            zone.setPointerCapture(e.pointerId);
+            origin = { x: e.clientX, y: e.clientY };
+            const rect = zone.getBoundingClientRect();
+            base.style.left = `${e.clientX - rect.left}px`;
+            base.style.top = `${e.clientY - rect.top}px`;
+            base.classList.add("active");
+            moveStick(e);
+        });
+        zone.addEventListener("pointermove", moveStick);
+        zone.addEventListener("pointerup", endStick);
+        zone.addEventListener("pointercancel", endStick);
+
+        const buttonActions = {
+            "#touch-dash": Actions.DASH,
+            "#touch-interact": Actions.INTERACT,
+            "#touch-pause": Actions.PAUSE,
+        };
+        for (const [selector, action] of Object.entries(buttonActions)) {
+            controls.querySelector(selector).addEventListener("pointerdown", (e) => {
+                e.preventDefault();
+                this.emit(action, this.gameObject);
+            });
+        }
+    }
+
+    /**
+     * Clears all held movement keys.
+     */
+    releaseAllKeys() {
+        this.activeKeys.x = [];
+        this.activeKeys.y = [];
+        this.updateKeyboardDirection();
     }
 
     /**
@@ -161,6 +258,17 @@ export class InputHandler extends GameObject {
     }
 
     /**
+     * Unregisters a callback previously passed to on().
+     * @param {string} action - The action the callback was registered for.
+     * @param {Function} callback - The exact callback function to remove.
+     */
+    off(action, callback) {
+        const callbacks = this.actionCallbacks[action];
+        if (!callbacks) return;
+        this.actionCallbacks[action] = callbacks.filter(cb => cb !== callback);
+    }
+
+    /**
      * Emits an action, invoking all registered callbacks.
      * Also logs the action if debug mode is enabled.
      * @param {string} action - The action to emit.
@@ -171,7 +279,8 @@ export class InputHandler extends GameObject {
             console.log(`Action Emitted: ${action} by ${collector instanceof GameObject ? collector.name : 'Something'}`);
         }
         if (this.actionCallbacks[action]) {
-            this.actionCallbacks[action].forEach(callback => callback(collector));
+            // Copy so callbacks can unsubscribe (e.g. a player being destroyed) mid-emit
+            [...this.actionCallbacks[action]].forEach(callback => callback(collector));
         }
         if (action == Actions.INTERACT || action == Actions.DASH) {
             document.activeElement.click();
@@ -195,10 +304,13 @@ export class InputHandler extends GameObject {
         }
 
         // Handle action keys
-        if (this.actionKeyMap[key]) {
+        const mappedActions = this.actionKeyMap[key.toLowerCase()];
+        if (mappedActions) {
             event.preventDefault(); // Prevent default behavior for mapped keys
-            const actions = Array.isArray(this.actionKeyMap[key]) ? this.actionKeyMap[key] : [this.actionKeyMap[key]];
-            actions.forEach(action => this.emit(action, this.gameObject)); // 'collector' is the InputHandler's GameObject
+            const actions = Array.isArray(mappedActions) ? mappedActions : [mappedActions];
+            actions
+                .filter(action => !event.repeat || this.repeatableActions.has(action))
+                .forEach(action => this.emit(action, this.gameObject)); // 'collector' is the InputHandler's GameObject
             // Note: For toggle actions like pause, you might want to handle state here
         }
     }
@@ -466,7 +578,10 @@ export class InputHandler extends GameObject {
         this.pollGamepads();
 
         // Update direction based on active input source
-        if (this.usingController) {
+        if (this.touchDirection.x !== 0 || this.touchDirection.y !== 0) {
+            this.direction.x = this.touchDirection.x;
+            this.direction.y = this.touchDirection.y;
+        } else if (this.usingController) {
             this.direction.x = this.gamepadDirection.x;
             this.direction.y = this.gamepadDirection.y;
         } else {

@@ -9,6 +9,9 @@ import { ScreenShake } from "../components/ScreenShake.js";
 import { DropShadow } from "../components/DropShadow.js";
 import { SquashAndStretch } from "../components/SquashAndStretch.js";
 import { Rigidbody } from "../components/Rigidbody.js";
+import { Engine } from "../core/Engine.js";
+import { soundManager } from '../utils/SoundManager.js';
+import { SoundEffects } from '../utils/SoundEffects.js';
 
 export class EnemyFast extends GameObject {
   constructor(posx = 0, posy = 0) {
@@ -96,6 +99,7 @@ export class EnemyFast extends GameObject {
 
     // -- Attack logic (destroy self on player dash, etc.) --
     hitboxCollider.onTriggerStay = (other) => {
+      if (this.isDestroyed) return; // already killed earlier in this collision pass
       if (other.gameObject.name !== "Player") return;
       if (!other.gameObject.isDashing) return;
 
@@ -111,6 +115,8 @@ export class EnemyFast extends GameObject {
           20     // frequency
         );
       }
+      Engine.instance.hitStop(0.06);
+      soundManager.playSound(SoundEffects.SPLAT);
       this.destroy();
     };
 

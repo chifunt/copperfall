@@ -9,6 +9,7 @@ export class SpriteRenderer extends Component {
     this.zOrder = options.zOrder || 0;
     this.flipX = false;
     this.verticalOffset = 0;
+    this.opacity = 1; // 0..1, multiplied into the canvas alpha when drawing
   }
 
   /**
@@ -52,6 +53,7 @@ export class SpriteRenderer extends Component {
 
     // Save context and apply transforms
     ctx.save();
+    ctx.globalAlpha *= this.opacity;
     ctx.translate(canvasX, canvasY);
     // Check if horizontally flipped
     ctx.rotate(this.flipX ? -rotation : rotation);

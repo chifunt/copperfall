@@ -58,7 +58,8 @@ class SoundManager {
 
     // Otherwise, just play the existing one:
     audioToPlay.currentTime = 0; // restart sound if it's already playing
-    audioToPlay.play();
+    // play() rejects if the browser blocks audio (e.g. before any user gesture); sound is optional
+    audioToPlay.play()?.catch(() => {});
   }
 
   setMasterVolume(value) {
