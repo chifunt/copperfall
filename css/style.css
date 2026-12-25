@@ -54,6 +54,15 @@ h6 {
   --gold-color: #f6c177;
   --rose-color: #ebbcba;
   --pine-color: #31748f;
+  /* 1% of the visible viewport height. On phones 100vh also counts the area behind
+     the collapsing browser toolbar; the engine sizes the canvas to innerHeight */
+  --vh: 1vh;
+}
+
+@supports (height: 100dvh) {
+  :root {
+    --vh: 1dvh;
+  }
 }
 
 /* --- */
@@ -83,7 +92,7 @@ h6 {
 body {
   font-family: 'Iosevka', sans-serif;
   width: 100vw;
-  height: 100vh;
+  height: calc(100 * var(--vh));
   background-color: black;
   color: var(--text-color);
   display: flex;
@@ -98,7 +107,7 @@ canvas {
   aspect-ratio: 16 / 9;
   position: absolute;
   width: 100vw;
-  max-height: 100vh;
+  max-height: calc(100 * var(--vh));
   object-fit: contain;
   image-rendering: auto;
   /* cursor: none; */
@@ -109,8 +118,8 @@ canvas {
   aspect-ratio: 16 / 9;
   position: absolute;
   width: 100%;
-  max-width: calc(100vh * (16 / 9));
-  max-height: 100vh;
+  max-width: calc(100 * var(--vh) * (16 / 9));
+  max-height: calc(100 * var(--vh));
   object-fit: contain;
   image-rendering: auto;
   /* background-color: #ffffff55; */
@@ -492,7 +501,7 @@ h2 {
 #ship-menu-container {
   /* 1% of the letterboxed 16:9 UI box, so the panel scales with the box instead of
      the window (on screens wider than 16:9, vw-sized contents overflowed it) */
-  --u: min(1vw, calc(100vh * 16 / 900));
+  --u: min(1vw, calc(var(--vh) * 16 / 9));
   display: flex;
   background-color: var(--base-color);
   position: absolute;
@@ -811,36 +820,80 @@ body {
 }
 
 #touch-controls {
+  /* The letterboxed 16:9 game area, same box as the canvas and #ui-container.
+     Anchoring to the whole window put DASH half over the black bars on screens
+     that aren't exactly 16:9 */
+  --game-w: min(100vw, calc(100 * var(--vh) * 16 / 9));
+  --game-h: min(calc(100 * var(--vh)), calc(100vw * 9 / 16));
+  --game-left: calc((100vw - var(--game-w)) / 2);
+  --game-top: calc((100 * var(--vh) - var(--game-h)) / 2);
+  /* How far the stick zone reaches past the game into the black bars */
+  --reach-x: var(--game-left);
+  --reach-y: var(--game-top);
   display: none;
   position: fixed;
-  inset: 0;
+  left: var(--game-left);
+  top: var(--game-top);
+  width: var(--game-w);
+  height: var(--game-h);
+  container-type: size;
   z-index: 1;
   touch-action: none;
+}
+
+/* Portrait: the game is a thin strip, so the controls go in the empty space under it */
+@media (orientation: portrait) {
+  #touch-controls {
+    --reach-x: 0px;
+    --reach-y: 0px;
+    left: 0;
+    top: calc(var(--game-top) + var(--game-h));
+    width: 100vw;
+    height: var(--game-top);
+  }
+}
+
+/* Control sizes: 1% of the control area's short side (vmin where container units aren't supported) */
+#touch-controls > * {
+  --u: 1vmin;
+}
+
+@supports (width: 1cqmin) {
+  #touch-controls > * {
+    --u: 1cqmin;
+  }
 }
 
 body.touch-mode.in-game:not(.game-paused) #touch-controls {
   display: block;
 }
 
+/* No pinch-zoom or scrolling from touches on the black bars during play */
+body.touch-mode.in-game:not(.game-paused) {
+  touch-action: none;
+}
+
 #touch-stick-zone {
   position: absolute;
-  left: 0;
-  top: 0;
-  width: 55%;
-  height: 100%;
+  /* Thumbs often rest on the black bar beside the game, so start the stick there too */
+  left: calc(-1 * var(--reach-x));
+  top: calc(-1 * var(--reach-y));
+  width: calc(var(--reach-x) + 55%);
+  height: calc(100% + 2 * var(--reach-y));
 }
 
 #touch-stick-base {
+  --size: max(calc(26 * var(--u)), 96px);
   position: absolute;
   /* Resting spot hints where to put your thumb; it jumps to wherever you touch */
-  left: 18vmin;
-  top: calc(100% - 22vmin);
-  width: 26vmin;
-  height: 26vmin;
-  margin: -13vmin 0 0 -13vmin;
+  left: calc(var(--reach-x) + 18 * var(--u));
+  top: calc(100% - var(--reach-y) - 22 * var(--u));
+  width: var(--size);
+  height: var(--size);
+  margin: calc(-0.5 * var(--size)) 0 0 calc(-0.5 * var(--size));
   border-radius: 50%;
   background-color: #19172440;
-  border: 0.5vmin solid #e0def440;
+  border: calc(0.5 * var(--u)) solid #e0def440;
   opacity: 0.6;
   pointer-events: none;
 }
@@ -850,15 +903,16 @@ body.touch-mode.in-game:not(.game-paused) #touch-controls {
 }
 
 #touch-stick-knob {
+  --size: max(calc(11 * var(--u)), 40px);
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 11vmin;
-  height: 11vmin;
-  margin: -5.5vmin 0 0 -5.5vmin;
+  width: var(--size);
+  height: var(--size);
+  margin: calc(-0.5 * var(--size)) 0 0 calc(-0.5 * var(--size));
   border-radius: 50%;
   background-color: #e0def4aa;
-  box-shadow: 0 0 2vmin black;
+  box-shadow: 0 0 calc(2 * var(--u)) black;
 }
 
 .touch-button {
@@ -869,8 +923,8 @@ body.touch-mode.in-game:not(.game-paused) #touch-controls {
   border-radius: 50%;
   font-weight: bold;
   color: var(--text-color);
-  text-shadow: 0 0 1vmin black;
-  box-shadow: 0 0 2vmin black, 0 0 2vmin #00000080 inset;
+  text-shadow: 0 0 calc(1 * var(--u)) black;
+  box-shadow: 0 0 calc(2 * var(--u)) black, 0 0 calc(2 * var(--u)) #00000080 inset;
   user-select: none;
   -webkit-user-select: none;
 }
@@ -880,22 +934,23 @@ body.touch-mode.in-game:not(.game-paused) #touch-controls {
   filter: brightness(1.3);
 }
 
+/* Minimum sizes keep the buttons thumb-sized on small portrait phones */
 #touch-dash {
-  right: 6vmin;
-  bottom: 8vmin;
-  width: 22vmin;
-  height: 22vmin;
-  font-size: 4.5vmin;
+  right: calc(6 * var(--u));
+  bottom: calc(8 * var(--u));
+  width: max(calc(22 * var(--u)), 56px);
+  height: max(calc(22 * var(--u)), 56px);
+  font-size: max(calc(4.5 * var(--u)), 12px);
   background-color: #1010eecc;
 }
 
 #touch-interact {
   display: none;
-  right: 30vmin;
-  bottom: 22vmin;
-  width: 15vmin;
-  height: 15vmin;
-  font-size: 3.5vmin;
+  right: calc(30 * var(--u));
+  bottom: calc(22 * var(--u));
+  width: max(calc(15 * var(--u)), 44px);
+  height: max(calc(15 * var(--u)), 44px);
+  font-size: max(calc(3.5 * var(--u)), 11px);
   background-color: #2e8b57cc;
 }
 
@@ -904,11 +959,11 @@ body.near-ship #touch-interact {
 }
 
 #touch-pause {
-  right: 4vmin;
-  top: 4vmin;
-  width: 10vmin;
-  height: 10vmin;
-  font-size: 3.5vmin;
+  right: calc(4 * var(--u));
+  top: calc(4 * var(--u));
+  width: max(calc(10 * var(--u)), 36px);
+  height: max(calc(10 * var(--u)), 36px);
+  font-size: max(calc(3.5 * var(--u)), 11px);
   background-color: #191724aa;
 }
 

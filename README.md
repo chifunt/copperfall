@@ -26,7 +26,7 @@ Collect copper, find your way back to the crashed ship and repair it twice to es
 | Pause / resume | Esc or P | Start | II |
 | Ship menu: navigate / buy / close | W S / Space / Esc | Stick / A / B | Tap / tap / ✕ |
 
-Pausing really pauses: enemies, timers and dash cooldowns freeze until you press Resume. The ship menu also freezes the world, and the game pauses itself when the window loses focus. The touch controls appear after the first touch on the screen and hide while a menu is open.
+Pausing really pauses: enemies, timers and dash cooldowns freeze until you press Resume. The ship menu also freezes the world, and the game pauses itself when the window loses focus. The touch controls appear after the first touch on the screen, hide while a menu is open, and give way to the keyboard hints again when you press a key or click the mouse.
 
 ---
 

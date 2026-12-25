@@ -133,10 +133,6 @@ export class InputHandler extends GameObject {
         const controls = document.querySelector("#touch-controls");
         if (!controls) return;
 
-        window.addEventListener("pointerdown", (e) => {
-            if (e.pointerType === "touch") document.body.classList.add("touch-mode");
-        }, { capture: true });
-
         const zone = controls.querySelector("#touch-stick-zone");
         const base = controls.querySelector("#touch-stick-base");
         const knob = controls.querySelector("#touch-stick-knob");
@@ -170,6 +166,27 @@ export class InputHandler extends GameObject {
             knob.style.transform = "";
             base.classList.remove("active");
         };
+
+        // Touch shows the on-screen controls; a keyboard or mouse (touchscreen laptops,
+        // devtools emulation) switches back to the keyboard hints, so both never show at once
+        const leaveTouchMode = () => {
+            if (!document.body.classList.contains("touch-mode")) return;
+            document.body.classList.remove("touch-mode");
+            if (stickPointer !== null) endStick({ pointerId: stickPointer });
+        };
+        window.addEventListener("pointerdown", (e) => {
+            if (e.pointerType === "touch") document.body.classList.add("touch-mode");
+            else if (e.pointerType === "mouse") leaveTouchMode();
+        }, { capture: true });
+        window.addEventListener("keydown", leaveTouchMode, { capture: true });
+
+        // After a rotation or resize the last thumb position may lie outside the new
+        // control area, so put the resting stick back in its spot
+        window.addEventListener("resize", () => {
+            if (stickPointer !== null) return;
+            base.style.left = "";
+            base.style.top = "";
+        });
 
         zone.addEventListener("pointerdown", (e) => {
             if (stickPointer !== null) return;
