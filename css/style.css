@@ -490,6 +490,9 @@ h2 {
 }
 
 #ship-menu-container {
+  /* 1% of the letterboxed 16:9 UI box, so the panel scales with the box instead of
+     the window (on screens wider than 16:9, vw-sized contents overflowed it) */
+  --u: min(1vw, calc(100vh * 16 / 900));
   display: flex;
   background-color: var(--base-color);
   position: absolute;
@@ -500,24 +503,24 @@ h2 {
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  font-size: 2vw;
-  gap: 2vw;
-  border-radius: 3vw;
-  box-shadow: 0 0 2vw black, 0 0 3vw var(--overlay-color) inset;
+  font-size: calc(2 * var(--u));
+  gap: calc(2 * var(--u));
+  border-radius: calc(3 * var(--u));
+  box-shadow: 0 0 calc(2 * var(--u)) black, 0 0 calc(3 * var(--u)) var(--overlay-color) inset;
   display: none;
 }
 
 #ship-menu-container h2 {
-  font-size: 4vw;
+  font-size: calc(4 * var(--u));
 }
 
 .ship-line-container {
   display: flex;
   align-items: center;
-  gap: 1vw;
+  gap: calc(1 * var(--u));
   background-color: var(--overlay-color);
-  border-radius: 1vw;
-  padding: 0.25vw 2vw;
+  border-radius: calc(1 * var(--u));
+  padding: calc(0.25 * var(--u)) calc(2 * var(--u));
 }
 
 #copper-count-container {
@@ -525,52 +528,52 @@ h2 {
   position: absolute;
   top: 5%;
   left: 5%;
-  font-size: 3vw;
+  font-size: calc(3 * var(--u));
   justify-content: center;
   align-items: center;
-  gap: 1vw;
+  gap: calc(1 * var(--u));
   background-color: black;
-  border-radius: 1vw;
-  text-shadow: 0 0 2vw white;
+  border-radius: calc(1 * var(--u));
+  text-shadow: 0 0 calc(2 * var(--u)) white;
 }
 
 #copper-count-container img {
-  width: 3vw;
-  height: 3vw;
+  width: calc(3 * var(--u));
+  height: calc(3 * var(--u));
   border-radius: 50%;
-  box-shadow: 0 0 1vw black, 0 0 4vw black inset;
+  box-shadow: 0 0 calc(1 * var(--u)) black, 0 0 calc(4 * var(--u)) black inset;
 }
 
 .ship-line-container button {
-  border: rgb(72, 81, 255) 1vw;
-  padding: 1vw;
-  border-radius: 0.5vw;
+  border: rgb(72, 81, 255) calc(1 * var(--u));
+  padding: calc(1 * var(--u));
+  border-radius: calc(0.5 * var(--u));
 }
 
 .ship-line-container img {
-  width: 2.5vw;
-  height: 2.5vw;
-  box-shadow: 0 0 1vw black, 0 0 2vw black inset;
+  width: calc(2.5 * var(--u));
+  height: calc(2.5 * var(--u));
+  box-shadow: 0 0 calc(1 * var(--u)) black, 0 0 calc(2 * var(--u)) black inset;
   border-radius: 50%;
 }
 
 .ship-upgrade-bars-container {
   display: flex;
-  gap: 1vw;
+  gap: calc(1 * var(--u));
 }
 
 .upgrade-bar {
-  width: 1.5vw;
-  height: 3vw;
+  width: calc(1.5 * var(--u));
+  height: calc(3 * var(--u));
   background-color: #1a172a;
-  box-shadow: 0 0 0.3vw black, 0 0 0.5vw black inset;
-  border-radius: 0.5vw;
+  box-shadow: 0 0 calc(0.3 * var(--u)) black, 0 0 calc(0.5 * var(--u)) black inset;
+  border-radius: calc(0.5 * var(--u));
   transition: background-color 0.4s ease-in-out;
 }
 
 .upgrade-bar-active {
   background-color: #439ec1;
-  box-shadow: 0 0 2vw #3a8aaa, 0 0 0.8vw #95d6ef inset;
+  box-shadow: 0 0 calc(2 * var(--u)) #3a8aaa, 0 0 calc(0.8 * var(--u)) #95d6ef inset;
 }
 
 #game-over-container {
@@ -743,9 +746,9 @@ h2 {
   position: absolute;
   top: 4%;
   right: 5%;
-  font-size: 2.5vw;
+  font-size: calc(2.5 * var(--u));
   line-height: 1;
-  padding: 0.8vw 1.2vw;
+  padding: calc(0.8 * var(--u)) calc(1.2 * var(--u));
 }
 
 .ship-line-container p.unaffordable {

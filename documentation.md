@@ -4,6 +4,16 @@ This document provides an overview of the main parts of the codebase. It explain
 
 ---
 
+## Core
+
+- **Engine**
+  Runs the game loop. Each frame, the elapsed time is clamped to 1/30 s (so a hitch or a background tab can't teleport anything) and simulated in steps of at most 1/110 s: every GameObject updates, then collisions are resolved, and only after all steps does everything render once. The small steps are what stop a fully upgraded dash from slipping through a rock wall. While `engine.paused` is true, gameplay time is zero and collisions are skipped, so nothing moves or takes damage. `engine.hitStop(seconds)` freezes gameplay for a few frames on impacts (kills, rock breaks, getting hurt). Both are reset when a scene loads.
+
+- **CollisionSystem**
+  Tests collider pairs each simulation step and sends trigger/collision enter, stay and exit events. A pair is only tested when at least one side has a Rigidbody (see Rigidbody below); an object's own colliders and destroyed objects are skipped. Box-vs-box overlaps are resolved by pushing the dynamic object out along the axis of least overlap.
+
+---
+
 ## Components
 
 Components add behavior or data to GameObjects. They follow the entity–component system pattern. Here is an overview of the main components:
@@ -39,7 +49,7 @@ Components add behavior or data to GameObjects. They follow the entity–compone
   Intended to encapsulate behavior for collectible objects. Ended up not using this because I implemented all the logic directly into the Pickup gameobject instead.
 
 - **Rigidbody**
-  Marks a GameObject as dynamic (or kinematic) for collision resolution purposes.
+  Marks a GameObject as dynamic (or kinematic) for collision resolution purposes. It also decides which pairs get tested at all: like in Unity, two colliders are only checked against each other when at least one of their GameObjects has a Rigidbody. Rocks, pickups and tooltip zones don't need one because the Player has one, but anything that moves on its own and should hit or trigger other objects (enemies, for example) must have a Rigidbody, otherwise it silently passes through static objects.
 
 - **ScreenShake**
   Offsets the camera temporarily to create a screen shake effect on impactful events. Multiple screenshakes at the same time just add up onto each other.
@@ -78,7 +88,7 @@ GameObjects are the primary entities in your game world. They have a **Transform
   Different enemy types. They include colliders, animations (squash and stretch), and particle systems for when they are defeated. They also interact with the player (for damage or triggering events). The Test enemy just stands still whilst the others patrol.
 
 - **InputHandler**
-  A singleton that listens for keyboard and gamepad events. It maps input to game-wide actions (defined in the Actions module) and is used by many GameObjects (like the Player and the UIs).
+  A singleton that listens for keyboard, gamepad and touch events. It maps input to game-wide actions (defined in the Actions module) and is used by many GameObjects (like the Player and the UIs). Actions are edge-triggered (holding Space dashes once). Listeners registered with `on()` should be removed with `off()` when their GameObject is destroyed, otherwise they pile up every time the scene is reloaded. The touch controls (`#touch-controls` in `index.html`) are a floating stick on the left of the screen plus DASH, SHIP and pause buttons; they only show up after the first touch, during gameplay.
 
 - **ParticleSystemObject**
   A wrapper for the ParticleSystem component. It provides an object that can be easily placed in the scene to trigger visual effects.
@@ -108,7 +118,7 @@ GameObjects are the primary entities in your game world. They have a **Transform
   Manages the display, hiding, and queueing of tooltip messages to the player.
 
 - **UIManager**
-  Handles the display and transitions of different UI menus (main menu, pause menu, game over, ship menu, etc.) and focuses elements for keyboard/controller navigation.
+  Handles the display and transitions of different UI menus (main menu, pause menu, game over, ship menu, etc.) and focuses elements for keyboard/controller navigation. The pause menu and the ship menu set `Engine.paused`, which freezes the world (see Core below).
 
 ---
 
